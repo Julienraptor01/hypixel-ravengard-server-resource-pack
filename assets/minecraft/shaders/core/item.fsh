@@ -1,7 +1,7 @@
 #version 330
 
 #moj_import <color_util.glsl>
-#moj_import <shared_data_ids.glsl>
+#moj_import <emissives.glsl>
 
 #moj_import <minecraft:fog.glsl>
 #moj_import <minecraft:dynamictransforms.glsl>
@@ -20,9 +20,13 @@ out vec4 fragColor;
 #define IN_OUT in
 #moj_import <ravengard_item_io.glsl>
 
+in vec4 emissiveTint;
+
 void main() {
     vec4 sampledColor = texture(Sampler0, texCoord0);
+    float emissiveOpacity = getEmissiveOpacity(sampledColor.a);
     vec4 color = sampledColor;
+    color.a = emissiveOpacity >= 0.0 ? emissiveOpacity : sampledColor.a;
 
     // Overlay data pixels must always be written, so exempt them from the vanilla alpha cutout.
 #ifdef ALPHA_CUTOUT
@@ -32,17 +36,10 @@ void main() {
 #endif
 
     color *= vertexColor * ColorModulator;
+    color = applyEmissiveColor(color, sampledColor, emissiveTint * ColorModulator, emissiveOpacity);
     color.rgb = mix(overlayColor.rgb, color.rgb, overlayColor.a);
-    color *= lightMapColor;
-
-    // Emissive textures
-    if (shouldApplyEmissives(sampledColor.a)) {
-        color = vec4(sampledColor.rgb, 1.0);
-    }
-
-    // 50% Opaque Emissive textures
-    if (shouldApplyHalfOpaqueEmissives(sampledColor.a)) {
-        color = vec4(sampledColor.rgb, 0.5);
+    if (emissiveOpacity < 0.0) {
+        color *= lightMapColor;
     }
 
     if (isOverlay == 1)
