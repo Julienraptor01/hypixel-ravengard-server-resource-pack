@@ -2,7 +2,7 @@
 #extension GL_ARB_separate_shader_objects : require
 
 #include <color_util.glsl>
-#include <shared_data_ids.glsl>
+#include <emissives.glsl>
 
 #ifdef GLINT
 #include <minecraft:globals.glsl>
@@ -53,19 +53,21 @@ vec4 calculateFinalColor(vec4 color) {
 }
 #endif
 
+layout(location = 11) in vec4 emissiveTint;
+
 void main() {
     vec4 sampledColor = texture(Sampler0, texCoord0);
-    vec4 color = sampledColor * vertexColor * ColorModulator;
-
-    // Emissive textures
-    if (shouldApplyEmissives(sampledColor.a)) {
-        color = vec4(sampledColor.rgb, 1.0);
+    float emissiveOpacity = getEmissiveOpacity(sampledColor.a);
+    vec4 color = sampledColor;
+    color.a = emissiveOpacity >= 0.0 ? emissiveOpacity : sampledColor.a;
+    #ifdef ALPHA_CUTOUT
+    if (isOverlay != 1 && color.a < ALPHA_CUTOUT) {
+        discard;
     }
+    #endif
+    color *= vertexColor * ColorModulator;
 
-    // 50% Opaque Emissive textures
-    if (shouldApplyHalfOpaqueEmissives(sampledColor.a)) {
-        color = vec4(sampledColor.rgb, 0.5);
-    }
+    color = applyEmissiveColor(color, sampledColor, emissiveTint * ColorModulator, emissiveOpacity);
 
     #ifndef OIT_ALPHA_ONLY
     if (isOverlay == 1)
@@ -108,12 +110,12 @@ void main() {
             return;
         }
 
-        color = sampledColor;
     }
     #endif
 
-    if (color.a < 0.1) {
-        discard;
+    // UI payloads bypass item tint/emission in every pass.
+    if (isOverlay == 1) {
+        color = sampledColor;
     }
 
     #ifdef GLINT

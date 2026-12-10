@@ -49,7 +49,10 @@ layout(location = 6) out vec2 texCoordGlint;
 // 2. item.fsh - Get texture offset and calculate texture size. Store as data pixels.
 // 3. position_tex_color.vsh - Read the data pixels and move the texture to the correct screen position
 
+layout(location = 11) out vec4 emissiveTint;
+
 void main() {
+    emissiveTint = Color;
 
     isOverlay = 0;
     dyeColor = vec4(0.0);
